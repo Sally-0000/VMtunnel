@@ -1,0 +1,12 @@
+{
+  "name": "vm-lab",
+  "interface": {"displayName": "VM lab"},
+  "plugins": [
+    {
+      "name": "vmtunnel",
+      "source": {"source": "local", "path": "./plugin"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Developer Tools"
+    }
+  ]
+}

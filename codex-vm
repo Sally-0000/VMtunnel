@@ -1,0 +1,19 @@
+#!/bin/bash
+# Start one Codex session with the local bridge, without changing user settings.
+set -euo pipefail
+root=$(cd -P "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)
+if [[ ! -x "$root/dist/host/vmbridge.exe" || ! -f "$root/dist/host/host.json" ]]; then
+    echo "Build the host and guest first with make package" >&2
+    exit 1
+fi
+exec codex \
+    -c "mcp_servers.vmbridge.command=\"$root/dist/host/vmbridge.exe\"" \
+    -c 'mcp_servers.vmbridge.required=true' \
+    -c 'mcp_servers.vmbridge.startup_readiness="connection"' \
+    -c 'mcp_servers.vmbridge.tool_timeout_sec=125' \
+    -c 'mcp_servers.vmbridge.tools.guest_write_file.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.guest_process_snapshot.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.vm-exec.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.vm-exec-limited.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.ida_python.approval_mode="prompt"' \
+    "$@"

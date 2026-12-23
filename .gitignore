@@ -1,0 +1,36 @@
+# Local build and release artifacts (pairing material, third-party binaries, ISOs)
+/build/
+/dist/
+*.exe
+*.iso
+*.log
+*.pyc
+__pycache__/
+
+# Generated local pairing files and plugin runtime paths
+**/host.json
+**/guest.json
+/plugin/host-dir.txt
+
+# Private analysis material and sample databases
+/cases/
+/reports/
+*.i64
+*.idb
+*.dmp
+
+# Local-only prompt archive from an earlier packaging iteration
+/Malware-Analysis-Skills-v2.1-Patch.zip
+
+# Local tool state and secrets
+/.aws/
+/.codex/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Windows download metadata
+*:Zone.Identifier
