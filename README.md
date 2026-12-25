@@ -66,24 +66,70 @@ VMtunnel 把 Codex 的 MCP 请求从 WSL 经 VMware 虚拟串口送到隔离的 
 
 ## 系统架构
 
-```text
-┌──────────────────────── WSL2 ────────────────────────┐
-│  Codex CLI ── stdio MCP ── vmbridge.exe              │
-│                                │                     │
-└────────────────────────────────┼─────────────────────┘
-                                 │  \\.\pipe\VMtunnel-W11
-                                 │  （Workstation 为服务器）
-                          VMware Workstation
-                                 │  虚拟串口（通常 COM1）
-                                 ▼
-┌──────────────────────── Windows 来宾 ────────────────┐
-│  vmguest.exe（SYSTEM，当前交互会话）                  │
-│    ├── Notes\、Samples\、IdaReviews\                  │
-│    ├── vm-exec → cmd.exe（SYSTEM）                    │
-│    ├── vm-exec-limited → 交互用户受限令牌命令          │
-│    ├── simcp.exe → AgentTools.dll → System Informer v4│
-│    └── ida_python → python311\python.exe / idat.exe    │
-└───────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph WSL["WSL2"]
+        CODEX["Codex CLI"]
+        MCP["stdio MCP"]
+        BRIDGE["vmbridge.exe"]
+        CODEX --> MCP --> BRIDGE
+    end
+
+    PIPE["\\\\.\\pipe\\VMtunnel-W11<br/>Workstation 为服务器"]
+
+    BRIDGE <--> PIPE
+
+    subgraph VM["VMware Workstation"]
+        SERIAL["虚拟串口<br/>通常 COM1"]
+    end
+
+    PIPE <--> SERIAL
+
+    subgraph GUEST["Windows 来宾"]
+        direction TB
+
+        VMGUEST["vmguest.exe<br/>SYSTEM · 当前交互会话"]
+
+        subgraph FILES["文件目录"]
+            NOTES["Notes\\"]
+            SAMPLES["Samples\\"]
+            IDA_REVIEWS["IdaReviews\\"]
+        end
+
+        subgraph EXEC["命令执行"]
+            VM_EXEC["vm-exec"]
+            CMD["cmd.exe<br/>SYSTEM"]
+            VM_LIMITED["vm-exec-limited"]
+            LIMITED["交互用户受限令牌命令"]
+
+            VM_EXEC --> CMD
+            VM_LIMITED --> LIMITED
+        end
+
+        subgraph SI["System Informer"]
+            SIMCP["simcp.exe"]
+            AGENT_DLL["AgentTools.dll"]
+            SI_V4["System Informer v4"]
+
+            SIMCP --> AGENT_DLL --> SI_V4
+        end
+
+        subgraph IDA["IDA Python"]
+            IDA_PY["ida_python"]
+            PYTHON["python311\\python.exe"]
+            IDAT["idat.exe"]
+
+            IDA_PY --> PYTHON
+            IDA_PY --> IDAT
+        end
+
+        VMGUEST --> FILES
+        VMGUEST --> EXEC
+        VMGUEST --> SI
+        VMGUEST --> IDA
+    end
+
+    SERIAL <--> VMGUEST
 ```
 
 `vmbridge.exe` 是宿主侧 MCP 服务，同时实现 VMware 适配器；它连接 VMware Workstation 的命名管道，并通过配对 TLS 与来宾通信。`vmguest.exe` 是来宾侧助手，持有来宾私钥；它只接受配对主机发来的有界请求，并在来宾本地执行文件、进程、System Informer 和 IDA 操作。
