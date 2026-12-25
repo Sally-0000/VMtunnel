@@ -9,8 +9,10 @@ import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 # Codex normalizes '-' to '_' in model-facing MCP tool names.
-EXPECTED = {"vm_status", "guest_write_file", "guest_read_file", "si_status", "si_catalog", "si_call",
+EXPECTED = {"guest_list_dir", "guest_search_files", "guest_apply_patch",
+            "vm_status", "guest_write_file", "guest_read_file", "si_status", "si_catalog", "si_call",
             "guest_system_info", "guest_event_log", "guest_file_hash", "guest_process_snapshot",
+            "exec_command", "exec_command_standard", "write_stdin",
             "vm_exec", "vm_exec_limited", "vm_snapshot_list", "ida_python"}
 
 

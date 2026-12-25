@@ -19,9 +19,6 @@ __pycache__/
 *.idb
 *.dmp
 
-# Local-only prompt archive from an earlier packaging iteration
-/Malware-Analysis-Skills-v2.1-Patch.zip
-
 # Local tool state and secrets
 /.aws/
 /.codex/
@@ -34,3 +31,42 @@ __pycache__/
 
 # Windows download metadata
 *:Zone.Identifier
+
+# Local archives, VM state and analysis outputs
+*.zip
+*.tar.gz
+*.tar.zst
+*.7z
+*.rar
+*.vmdk
+*.vmem
+*.vmsn
+*.vmsd
+*.vmx
+*.vmss
+*.vmxf
+*.nvram
+*.pcap
+*.pcapng
+*.raw
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+*.dll
+*.sys
+*.hexlic
+/Samples/
+/Notes/
+/IdaReviews/
+/ida.json
+/report/*
+!/report/Malware-Analysis-Report-Template-v1.0.md
+
+# Editor and OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/

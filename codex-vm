@@ -6,13 +6,38 @@ if [[ ! -x "$root/dist/host/vmbridge.exe" || ! -f "$root/dist/host/host.json" ]]
     echo "Build the host and guest first with make package" >&2
     exit 1
 fi
-exec codex \
+# Keep the toggle local to this user and checkout, outside the project.
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/codex-vm"
+key=$(printf '%s' "$root" | sha256sum)
+marker="$state_dir/${key%% *}.vm-only"
+if [[ ${1:-} == --vm ]]; then
+    shift
+    if [[ -d "$marker" ]]; then
+        rmdir -- "$marker"
+        echo "codex-vm: 已恢复宿主命令工具的默认配置。" >&2
+    else
+        mkdir -p -m 700 -- "$state_dir"
+        mkdir -m 700 -- "$marker"
+    fi
+fi
+
+host_options=()
+if [[ -d "$marker" ]]; then
+    host_options=(-c features.shell_tool=false -c features.unified_exec=false)
+    echo "codex-vm: 已禁用宿主命令工具。再次运行 ./codex-vm --vm 可恢复。" >&2
+fi
+
+exec codex "${host_options[@]}" \
     -c "mcp_servers.vmbridge.command=\"$root/dist/host/vmbridge.exe\"" \
     -c 'mcp_servers.vmbridge.required=true' \
     -c 'mcp_servers.vmbridge.startup_readiness="connection"' \
     -c 'mcp_servers.vmbridge.tool_timeout_sec=125' \
+    -c 'mcp_servers.vmbridge.tools.guest_apply_patch.approval_mode="prompt"' \
     -c 'mcp_servers.vmbridge.tools.guest_write_file.approval_mode="prompt"' \
     -c 'mcp_servers.vmbridge.tools.guest_process_snapshot.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.exec_command.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.exec_command_standard.approval_mode="prompt"' \
+    -c 'mcp_servers.vmbridge.tools.write_stdin.approval_mode="prompt"' \
     -c 'mcp_servers.vmbridge.tools.vm-exec.approval_mode="prompt"' \
     -c 'mcp_servers.vmbridge.tools.vm-exec-limited.approval_mode="prompt"' \
     -c 'mcp_servers.vmbridge.tools.ida_python.approval_mode="prompt"' \

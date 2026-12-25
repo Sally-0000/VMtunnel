@@ -587,8 +587,12 @@ func executeTokenCommand(token windows.Token, command string, timeout time.Durat
 
 	job, jobOK := newKillOnCloseJob()
 	if jobOK {
-		defer windows.CloseHandle(job)
-		attachProcessToJob(job, int(info.ProcessId))
+		if !attachProcessToJob(job, int(info.ProcessId)) {
+			_ = windows.CloseHandle(job)
+			job, jobOK = 0, false
+		} else {
+			defer windows.CloseHandle(job)
+		}
 	}
 	if _, err := windows.ResumeThread(info.Thread); err != nil {
 		if jobOK {

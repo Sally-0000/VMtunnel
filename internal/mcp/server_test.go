@@ -19,6 +19,9 @@ func TestStdio(t *testing.T) {
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"si_catalog","arguments":{"kind":"tools","limit":5}}}
 {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"si_call","arguments":{"kind":"tool","target":"list_processes","arguments":{"limit":5}}}}
 {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"vm-exec-limited","arguments":{"command":"whoami /groups"}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"exec_command","arguments":{"cmd":"whoami"}}}
+{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"exec_command_standard","arguments":{"cmd":"whoami"}}}
+{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"write_stdin","arguments":{"session_id":"0123456789abcdef0123456789abcdef"}}}
 `)
 	var out bytes.Buffer
 	called := 0
@@ -26,14 +29,14 @@ func TestStdio(t *testing.T) {
 		called++
 		return api.Response{Data: json.RawMessage(`{"ok":true}`)}, nil
 	})
-	if err != nil || called != 5 {
+	if err != nil || called != 8 {
 		t.Fatal(err, called)
 	}
 	lines := bytes.Split(bytes.TrimSpace(out.Bytes()), []byte("\n"))
-	if len(lines) != 9 {
+	if len(lines) != 12 {
 		t.Fatal(len(lines))
 	}
-	for i, s := range []string{`"protocolVersion":"2025-06-18"`, `"si_catalog"`, `"isError":false`, "-32602", "-32602", `"isError":false`, `"isError":false`, `"isError":false`, `"isError":false`} {
+	for i, s := range []string{`"protocolVersion":"2025-06-18"`, `"si_catalog"`, `"isError":false`, "-32602", "-32602", `"isError":false`, `"isError":false`, `"isError":false`, `"isError":false`, `"isError":false`, `"isError":false`, `"isError":false`} {
 		if !bytes.Contains(lines[i], []byte(s)) {
 			t.Fatal(string(lines[i]))
 		}
@@ -69,7 +72,8 @@ func TestStdio(t *testing.T) {
 	}
 	if !bytes.Contains(lines[1], []byte(`"si_catalog"`)) || !bytes.Contains(lines[1], []byte(`"si_call"`)) ||
 		!bytes.Contains(lines[1], []byte(`"vm-exec-limited"`)) || bytes.Contains(lines[1], []byte(`"si_processes"`)) ||
-		!bytes.Contains(lines[1], []byte(`"ida_python"`)) || !bytes.Contains(lines[1], []byte(`"destructiveHint":true`)) {
+		!bytes.Contains(lines[1], []byte(`"ida_python"`)) || !bytes.Contains(lines[1], []byte(`"exec_command_standard"`)) ||
+		!bytes.Contains(lines[1], []byte(`"write_stdin"`)) || !bytes.Contains(lines[1], []byte(`"destructiveHint":true`)) {
 		t.Fatal(string(lines[1]))
 	}
 }

@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "vmtunnel",
-  "version": "1.2.0",
-  "description": "Use the paired Windows analysis guest from WSL over VMware's virtual serial port, including dynamic System Informer AgentTools access, limited-token sample launch, approved elevated commands, and IDAPython.",
+  "version": "1.3.0",
+  "description": "Use the paired Windows analysis guest from WSL over VMware's virtual serial port, including persistent SYSTEM and standard-token command sessions, dynamic System Informer AgentTools access, limited-token sample launch, and IDAPython.",
   "extensions": {
     "com.openai": {
       "requires_local_executor": true,
       "interface": {
         "displayName": "VMtunnel",
-        "shortDescription": "查询 VMware 快照、来宾系统和事件，动态浏览/调用 System Informer 全部 AgentTools，以受限令牌启动样本，执行 vm-exec 和 IDAPython。"
+        "shortDescription": "查询 VMware 快照、来宾系统和事件，运行 SYSTEM/标准令牌命令会话，动态浏览/调用 System Informer 全部 AgentTools，以受限令牌启动样本并执行 IDAPython。"
       }
     }
   }

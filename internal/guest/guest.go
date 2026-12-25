@@ -33,6 +33,9 @@ type Agent struct {
 
 	noteMu    sync.Mutex
 	noteCache map[string]noteCacheEntry
+
+	commandMu sync.Mutex
+	commands  *commandManager
 }
 
 func (a *Agent) Handle(raw []byte) []byte {
@@ -62,7 +65,14 @@ func (a *Agent) run(req api.Request, t api.Tool) (json.RawMessage, error) {
 		return json.Marshal(api.Object{"vmguest": api.Version, "time_utc": time.Now().UTC(), "broker_installed": brokerInstalled, "ida_python_configured": a.IDA != nil && a.IDA.Configured(), "transport": "vmware-serial"})
 	case "guest_file_hash":
 		return a.fileHash(req.Args["path"].(string))
+	case "guest_list_dir":
+		return a.listNotes(req)
+	case "guest_search_files", "guest_apply_patch":
+		return a.noteOperation(req)
 	case "guest_read_file":
+		if req.Args["start_line"] != nil || req.Args["limit"] != nil {
+			return a.noteOperation(req)
+		}
 		return a.readNote(req.Args["name"].(string), req.Int("byte_offset", 0))
 	case "guest_write_file":
 		result, err := a.save(req.Args["name"].(string), []byte(req.Args["text"].(string)))
@@ -88,6 +98,12 @@ func (a *Agent) run(req api.Request, t api.Tool) (json.RawMessage, error) {
 			return nil, err
 		}
 		return json.Marshal(result)
+	case "exec_command":
+		return a.execCommand(req, commandPrivilegeSystem)
+	case "exec_command_standard":
+		return a.execCommand(req, commandPrivilegeStandard)
+	case "write_stdin":
+		return a.writeStdin(req)
 	case "vm-exec":
 		if a.OS == nil {
 			return nil, errors.New("Windows command runner unavailable")

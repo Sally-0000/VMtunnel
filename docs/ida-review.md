@@ -4,8 +4,8 @@
 
 ## 第一次使用
 
-1. 使用已经装好 VMtunnel 1.2 和 IDA 9 的隔离 Windows 来宾，保持普通用户会话。先确认可使用授权的 IDA 及内置 IDC。来宾需要已有 `%LOCALAPPDATA%\VMtunnel\Notes`，Codex 会话需要 `guest_read_file`。精简只读测试包没有这个接口。
-2. 将光驱挂载到单独的 `VMtunnel-IDA.iso`。把 `ida-review.exe` 复制到来宾已信任的 IDA 目录，与 `idat.exe` 放在一起。来宾已经使用 `桌面\tools\IDA_9.0\idat.exe` 时，也可从光盘直接使用。不要把工具放进样本目录。镜像不包含 IDA、样本、配对文件或自启动程序。
+1. 使用已经装好 VMtunnel 1.3 和 IDA 9 的隔离 Windows 来宾，保持普通用户会话。先确认可使用授权的 IDA 及内置 IDC。来宾需要已有 `%LOCALAPPDATA%\VMtunnel\Notes`，Codex 会话需要 `guest_read_file`。精简只读测试包没有这个接口。
+2. 将光驱挂载到单独的 `VMtunnel-IDA.iso`。把 `ida-review.exe` 复制到来宾已信任的 IDA 安装目录，与 `idat.exe` 放在一起；也可以按来宾现有部署方式从光盘直接运行。不要把工具放进样本目录。镜像不包含 IDA、样本、配对文件或自启动程序。
 3. 在来宾中将一个或多个本地 x86 或 x64 PE 文件拖到 `ida-review.exe` 图标上，保留新窗口。按顺序逐个处理，同一批次中重复路径会被跳过。每个通过初步校验的输入独立生成任务号。单项返回失败后继续下一项。程序只向 IDA 传递固定文件名和内置的静态分析脚本。它不启动样本、不接收远程启动请求，也不接受用户提供的脚本。已存在的数据库或 IDA 导出应直接复用。
 4. 在已接入 VMtunnel 的 Codex 会话里输入“用 $malware-triage 读取 ida-index.json，按样本哈希对照最近两份任务，列出已确认、还缺什么，以及是否需要续读”。保留窗口里显示的 `Notes file` 文件名，作为索引不可用时的备用定位方式。关闭窗口、重启来宾或恢复快照都可能中断任务。
 

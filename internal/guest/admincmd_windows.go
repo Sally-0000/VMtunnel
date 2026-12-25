@@ -699,7 +699,10 @@ func executeAdminCommand(command string, timeout time.Duration) (adminResult, er
 		return adminResult{}, fmt.Errorf("start cmd.exe: %w", err)
 	}
 	if jobOK {
-		attachProcessToJob(job, cmd.Process.Pid)
+		if !attachProcessToJob(job, cmd.Process.Pid) {
+			_ = windows.CloseHandle(job)
+			job, jobOK = 0, false
+		}
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
@@ -786,13 +789,13 @@ func newKillOnCloseJob() (windows.Handle, bool) {
 	return job, true
 }
 
-func attachProcessToJob(job windows.Handle, pid int) {
+func attachProcessToJob(job windows.Handle, pid int) bool {
 	process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(pid))
 	if err != nil {
-		return
+		return false
 	}
 	defer windows.CloseHandle(process)
-	_ = windows.AssignProcessToJobObject(job, process)
+	return windows.AssignProcessToJobObject(job, process) == nil
 }
 
 func commandOutputText(raw []byte) string {
