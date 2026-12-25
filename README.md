@@ -397,7 +397,6 @@ ida-review.exe --cleanup
 
 ## 安全与隔离
 
-- **配对密钥是私有材料**：`build/pair/`、`dist/host/host.json` 和 ISO 内的 `Guest/guest.json` 均含私钥。不要上传到 GitHub，不要放入公共二进制仓库，不要在多台来宾之间复用。重新配对需要重新运行 `make package` 并使用新镜像。
 - **认证不等于信任样本结果**：TLS 只能证明对端持有配对材料。已经被控制的来宾可以伪造进程、事件、命令输出、IDAPython 输出和文件内容。所有来宾结果都应作为不可信数据处理。
 - **默认 SYSTEM 权限**：`vmstart.exe` 会复用 `lsass.exe` 的 SYSTEM token 并切换到当前交互会话，以便 System Informer 的 AgentTools 客户端与 SI 使用同一用户 SID 和 SessionId。`vm-exec` 和 `ida_python` 因而可以执行 SYSTEM 代码，`si_call` 也可调用 SI 的读写、网络和进程操作；这些工具都会改变来宾状态。
 - **受限令牌不是文件隔离**：`vm-exec-limited` 只把命令降到交互用户的受限、非提权令牌，不能隔离同用户可写的文件。恶意或不可信样本必须且只能通过它启动，并且仍应在专用隔离虚拟机中分析。
@@ -534,4 +533,4 @@ schtasks /Query /TN VMtunnel /V /FO LIST
 - [MCP 分析提示词](internal/mcp/analysis_guidance.md)：注入到 MCP 初始化响应中的分析工作流和证据规范。
 - [报告模板](report/Malware-Analysis-Report-Template-v1.0.md)：分析提示词内化的 Markdown 报告模板。
 
-本项目采用 [MIT License](LICENSE)，版权归 Sa11y 所有。System Informer、Go 模块和其他第三方组件遵循各自许可证；本仓库不随附 System Informer 二进制、SYS 驱动、IDA 安装文件、样本、ISO 或配对密钥。请在使用和分发构建产物前核对相应许可证和授权范围。
+本项目采用 [MIT License](LICENSE)，版权归 Sa11y 所有。
