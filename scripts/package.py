@@ -75,8 +75,8 @@ def stage(root):
     shutil.copyfile(BUILD / "vmguest.exe", guest / "vmguest.exe")
     shutil.copyfile(BUILD / "vmstart.exe", guest / "vmstart.exe")
     shutil.copyfile(BUILD / "pair/guest.json", guest / "guest.json")
-    for path in ("Install.cmd", "Update.cmd", "Start.cmd"):
-        dest = root if path in ("Install.cmd", "Update.cmd") else guest
+    for path in ("Install.cmd", "Install.ps1", "Update.cmd", "Start.cmd"):
+        dest = root if path in ("Install.cmd", "Install.ps1", "Update.cmd") else guest
         (dest / path).write_bytes((ROOT / "packaging" / path).read_text().replace("\n", "\r\n").encode("ascii"))
     shutil.copyfile(BUILD / "NOTICE.txt", guest / "NOTICE.txt")
 
@@ -104,7 +104,7 @@ def pack():
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(["7z", "x", "-bd", "-o" + d, iso], check=True, stdout=subprocess.DEVNULL)
         image = Path(d)
-        for name in ("Install.cmd", "Update.cmd", "Guest/Start.cmd", "Guest/guest.json", "Guest/vmstart.exe", "Guest/SI/SystemInformer.exe",
+        for name in ("Install.cmd", "Install.ps1", "Update.cmd", "Guest/Start.cmd", "Guest/guest.json", "Guest/vmstart.exe", "Guest/SI/SystemInformer.exe",
                      "Guest/SI/plugins/AgentTools.dll", "Guest/SI/simcp.exe", "Guest/vmguest.exe"):
             if not (image / name).is_file():
                 raise ValueError(f"ISO missing {name}")

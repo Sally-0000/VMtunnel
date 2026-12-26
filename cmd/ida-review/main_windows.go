@@ -31,12 +31,12 @@ func run() error {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("use a standard, non-elevated guest session")
 	}
-	home, err := os.UserCacheDir()
+	home, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFilesX64, 0)
 	if err != nil {
 		return err
 	}
 	home = filepath.Join(home, "VMtunnel")
-	if !idareview.Regular(filepath.Join(home, "guest.json")) {
+	if info, err := os.Lstat(filepath.Join(home, "Notes")); err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return errors.New("the VMtunnel guest installation was not found")
 	}
 	if len(os.Args) == 2 && os.Args[1] == "--cleanup" {

@@ -95,7 +95,7 @@ func (r *Runner) Run(database, code string, timeout time.Duration, save bool) (j
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return nil, errors.New("IdaReviews must be a local directory")
 	}
-	work, err := os.MkdirTemp(reviews, ".idapython-")
+	work, err := os.MkdirTemp(r.Home, ".idapython-")
 	if err != nil {
 		return nil, err
 	}

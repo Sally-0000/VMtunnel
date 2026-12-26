@@ -84,6 +84,15 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
+	// Do not write logs, configure IDA or request elevation from a legacy copy.
+	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFilesX64, 0)
+	expected := filepath.Join(programFiles, "VMtunnel")
+	info, statErr := os.Lstat(expected)
+	if err != nil || statErr != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 ||
+		!strings.EqualFold(filepath.Dir(exe), expected) {
+		showError("VMtunnel", "Start only from the protected Program Files installation.")
+		os.Exit(1)
+	}
 	logPath = filepath.Join(filepath.Dir(exe), "vmstart.log")
 	if info, statErr := os.Stat(logPath); statErr == nil && info.Size() > 128<<10 {
 		_ = os.Remove(logPath)

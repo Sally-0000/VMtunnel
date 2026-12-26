@@ -17,7 +17,7 @@ import (
 
 type Object = map[string]any
 
-const Version = "1.3.0"
+const Version = "1.4.0"
 
 type Request struct {
 	Name string `json:"name"`

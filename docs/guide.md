@@ -65,28 +65,31 @@ make package
 如果来宾分配的不是 `COM1`，修改来宾安装目录中的 `Start.cmd`，或在来宾中运行：
 
 ```bat
-C:\Users\<用户名>\AppData\Local\VMtunnel\vmstart.exe --port COM2
+%ProgramFiles%\VMtunnel\vmstart.exe --port COM2
 ```
 
 该命令会更新 `VMtunnel` 计划任务。若 `vmguest.exe` 已在运行，先退出它或注销后重新登录，使新端口生效。
 
 ### 3. 安装来宾组件
 
+请先确认使用的是本次 1.4 构建生成的介质；旧镜像不会因源码更新而改变。
+
 1. 将 VMware 虚拟光驱指向 `dist/VMtunnel-guest.iso` 并连接。
-2. 在来宾中打开光盘根目录，以当前管理员账户以普通方式运行 `Install.cmd`。
-3. `Install.cmd` 会把 `Guest\` 复制到 `%LOCALAPPDATA%\VMtunnel`，然后调用 `Start.cmd`。
-4. 如果安装目录还没有 `ida.json`，`Start.cmd` 会弹出文件选择框，要求选择 IDAPython 入口；可以取消，稍后运行 `vmstart.exe --configure-ida` 重新配置。
-5. 首次启动会弹出一次 UAC。批准后，`vmstart.exe` 注册 `VMtunnel` 登录计划任务，启动 System Informer 和隐藏的 `vmguest.exe`，两者都运行在当前交互会话而非 Session 0。
+2. 在来宾中打开光盘根目录，右键以管理员身份运行 `Install.cmd`。安装器固定写入 64 位 Windows 的 `%ProgramFiles%\VMtunnel`，不提供自定义路径，并拒绝已存在的目标目录、旧进程、`VMtunnel` 计划任务和旧 Run 项。
+3. 安装完成后，以管理员身份运行 `%ProgramFiles%\VMtunnel\Start.cmd`。如果安装目录还没有 `ida.json`，`Start.cmd` 会弹出文件选择框，要求选择 IDAPython 入口；可以取消，稍后运行 `%ProgramFiles%\VMtunnel\vmstart.exe --configure-ida` 重新配置。
+4. 首次启动会弹出一次 UAC。批准后，`vmstart.exe` 注册 `VMtunnel` 登录计划任务，复用 `lsass.exe` 的 SYSTEM token，并启动 System Informer 和隐藏的 `vmguest.exe`，两者都运行在当前交互会话而非 Session 0。
 
 安装后的目录结构：
 
 ```text
-%LOCALAPPDATA%\VMtunnel\
+%ProgramFiles%\VMtunnel\
 ├── vmguest.exe
 ├── vmstart.exe
 ├── Start.cmd
-├── guest.json                 # 来宾配对私钥，禁止外传
+├── guest.json                 # 来宾配对私钥，禁止外传；普通令牌不可读
 ├── ida.json                   # IDAPython 配置（可选）
+├── vmstart.log                # 启动器日志
+├── .idapython-*               # IDAPython 临时工作目录，任务结束后清理
 ├── Notes\                     # 笔记、事件读取结果和进程快照
 ├── Samples\                   # 样本目录
 ├── IdaReviews\                # ida-review 任务数据库和日志
@@ -96,7 +99,15 @@ C:\Users\<用户名>\AppData\Local\VMtunnel\vmstart.exe --port COM2
     └── AgentTools.dll
 ```
 
-安装脚本会拒绝覆盖已有目录。升级已有安装请使用光盘根目录的 `Update.cmd`，不要再次运行 `Install.cmd`。
+安装器设置以下访问策略：
+
+| 位置 | 权限与用途 |
+| --- | --- |
+| 安装根目录、程序、SI、`ida.json` 和 `guest.json` | 仅管理员和 SYSTEM 可写。安装账户的普通令牌可以查看根目录，不能读取配对私钥。 |
+| `Notes`、`Samples`、`IdaReviews` | 安装账户未提权时也可创建、修改和删除其中的分析数据。按不可信输入处理。 |
+| 根目录下的 `.idapython-*` 临时目录 | IDAPython 的脚本和请求文件独立于可写的分析数据，任务结束后清理。 |
+
+安装器拒绝覆盖已有 `%ProgramFiles%\VMtunnel`。首次安装使用光盘根目录的 `Install.cmd`；升级已有安装请按[从旧版升级](#从旧版升级)使用 `Update.cmd`，1.4 不再自动合并旧目录。仅选用普通用户无法替换的 IDA 安装目录；保护 `ida.json` 无法保护它指向的外部解释器、插件或数据库。高权限进程仍可能受到不可信输入影响。
 
 ### 4. 验证连接
 
@@ -119,7 +130,7 @@ python3 -I scripts/check.py --vmx 'C:\VMs\Windows 11 x64.vmx'
 python3 -I scripts/check.py --live
 ```
 
-首次访问 System Informer 时，在来宾的“代理工具”窗口确认来自 VMtunnel 的连接。验证通过的标准是：收到来宾时间、能够读取系统信息和 Application 事件、`si_status` 返回运行状态、`si_catalog` 能查到 `list_processes`，并且 `si_call` 在进程快照中找到 `SystemInformer.exe`。
+首次访问 System Informer 时，在来宾的“代理工具”窗口确认来自 VMtunnel 的连接。验证通过的标准是：收到来宾时间、能够读取系统信息和 Application 事件、`si_status` 返回运行状态、`si_catalog` 能查到 `list_processes`，并且 `si_call` 在进程快照中找到 `SystemInformer.exe`。同时核对 `%ProgramFiles%\VMtunnel` 的 ACL 正确，安装账户的普通令牌不能读取 `guest.json` 或写入程序目录。
 
 ### 5. 启动 Codex 会话
 
@@ -177,7 +188,7 @@ MCP 请求本身不能改变宿主 VMX 路径，这是有意的权限边界。`v
 | 来宾串口 | `COM1` | 修改 `Start.cmd` 中的 `--port`，或运行 `vmstart.exe --port COMx` |
 | System Informer 连接确认 | 每次新连接由 SI 确认 | 在来宾“代理工具”窗口确认；不要关闭 SI 的 `AgentTools.ConfirmConnections` |
 | 系统日志 | Application | `guest_event_log` 可选 `System` 或 `Application` |
-| IDAPython 入口 | 首次安装时选择 | `%LOCALAPPDATA%\VMtunnel\ida.json` 或 `vmstart.exe --configure-ida` |
+| IDAPython 入口 | 首次安装时选择 | `%ProgramFiles%\VMtunnel\ida.json` 或 `vmstart.exe --configure-ida` |
 
 ### 接口限制
 
@@ -302,7 +313,7 @@ System Informer 运行时，`si_catalog` 从当前 AgentTools 获取实时目录
 - 推荐选择 IDA 9 安装目录下的 `python311\python.exe`，使用 `idalib` 模式；该 Python 必须能找到 `idapro` 模块，目录中需要有 `idalib.dll` 和 IDAPython 运行时。
 - 也可以选择 IDA 安装目录下的 `idat.exe` 或 `idat64.exe`，使用无界面批处理模式。
 
-选择结果保存在 `%LOCALAPPDATA%\VMtunnel\ida.json`（格式 `vmtunnel.idapython.v1`，包含模式、入口路径、IDA 目录和配置时间）。取消选择不会阻止 VMtunnel 启动，只是 `vm_status.ida_python_configured` 为 `false`。需要重新配置时，删除 `ida.json` 后再次运行 `Start.cmd`，或在来宾运行 `vmstart.exe --configure-ida`。
+选择结果保存在 `%ProgramFiles%\VMtunnel\ida.json`（格式 `vmtunnel.idapython.v1`，包含模式、入口路径、IDA 目录和配置时间）。取消选择不会阻止 VMtunnel 启动，只是 `vm_status.ida_python_configured` 为 `false`。需要重新配置时，删除 `ida.json` 后再次运行 `Start.cmd`，或在来宾运行 `%ProgramFiles%\VMtunnel\vmstart.exe --configure-ida`。
 
 `ida_python` 的 `database` 可以是：
 
@@ -313,7 +324,7 @@ System Informer 运行时，`si_catalog` 从当前 AgentTools 获取实时目录
 
 同一时间只运行一个 IDAPython 任务，避免数据库锁冲突和许可席位竞争。超时会用 Job Object 终止整个进程树。不要在脚本中调用 `qexit` 或 `os._exit`，否则可能来不及写回结果。返回内容包含 `mode`、`database`、`exit_code`、`stdout`、`stderr`、截断标记、`timed_out` 和 `duration_ms`；所有输出都按不可信数据处理。
 
-`vmguest.exe` 由 `vmstart.exe` 启动时，`ida_python` 以 SYSTEM 权限运行；手工以普通用户启动时则以该用户权限运行。由于默认是 SYSTEM，IDA 许可必须对 SYSTEM 可用，例如把 `ida.hexlic` 放在 IDA 安装目录，或配置机器级 `IDA_LICENSE`；只放在当前用户 `%APPDATA%\Hex-Rays\IDA Pro` 下的按用户许可可能无法被 SYSTEM 读取。先在来宾中确认 IDA 许可已接受且 `idat`/`idalib` 可正常运行。
+`vmguest.exe` 由 `vmstart.exe` 启动时，`ida_python` 以 SYSTEM 权限运行。1.4 默认权限不允许普通令牌读取来宾私钥，不要为恢复旧版运行方式而放宽私钥或程序的访问权限。由于默认是 SYSTEM，IDA 许可必须对 SYSTEM 可用，例如把 `ida.hexlic` 放在 IDA 安装目录，或配置机器级 `IDA_LICENSE`；只放在当前用户 `%APPDATA%\Hex-Rays\IDA Pro` 下的按用户许可可能无法被 SYSTEM 读取。先在来宾中确认 IDA 许可已接受且 `idat`/`idalib` 可正常运行。
 
 ### ida-review 辅助工具
 
@@ -333,23 +344,19 @@ ida-review.exe --cleanup
 - **认证不等于信任样本结果**：TLS 只能证明对端持有配对材料。已经被控制的来宾可以伪造进程、事件、命令输出、IDAPython 输出和文件内容。所有来宾结果都应作为不可信数据处理。
 - **默认 SYSTEM 权限**：`vmstart.exe` 会复用 `lsass.exe` 的 SYSTEM token 并切换到当前交互会话，以便 System Informer 的 AgentTools 客户端与 SI 使用同一用户 SID 和 SessionId。`exec_command`、`vm-exec` 和 `ida_python` 因而可以执行 SYSTEM 代码，`si_call` 也可调用 SI 的读写、网络和进程操作；这些工具都会改变来宾状态。
 - **受限令牌不是文件隔离**：`exec_command_standard` 和 `vm-exec-limited` 只把命令降到交互用户的受限、非提权令牌，不能隔离同用户可写的文件。恶意或不可信样本必须且只能通过两者之一启动，并且仍应在专用隔离虚拟机中分析。
-- **安装目录权限**：`%LOCALAPPDATA%\VMtunnel` 位于用户可写目录；能替换其中程序或配置（包括 `ida.json`）的账户可能在下次登录时获得 SYSTEM。只在单用户、隔离分析 VM 中使用，并使用专用管理员账户。
+- **安装目录权限**：来宾程序、SI、`guest.json` 和 `ida.json` 位于 `%ProgramFiles%\VMtunnel`，仅管理员和 SYSTEM 可写；安装账户的普通令牌只能查看根目录，不能读取配对私钥。`Notes`、`Samples`、`IdaReviews` 使用独立 ACL，普通令牌可读写分析数据；IDAPython 临时目录位于安装根目录。仅选用普通用户无法替换的 IDA 安装目录，保护 `ida.json` 无法保护它指向的外部解释器、插件或数据库。高权限进程仍可能受到不可信输入影响。
+- **不要放宽安装权限**：1.4 默认安装不支持以普通令牌直接启动来宾代理；不要为恢复旧版运行方式而放宽私钥、程序或 `ida.json` 的访问权限。
 - **模型使用约束**　MCP 初始化提示词和工具描述明确要求不得以 SYSTEM/提权权限启动恶意或不可信样本；不得连接真实 C2；不得把样本、载荷或原始内存镜像传出隔离 VM。这些提示无法代替操作系统权限控制。
 - **发布范围**：便携 System Informer 在构建时读取 `SI_SRC/release/SystemInformer-zhCN-v4-x64.zip`，启用 AgentTools 的全部 119 个工具并保留原有 `Confirm` 策略。镜像不包含 SYS 驱动和测试证书，KSI 关闭；依赖驱动的功能只返回结构化提示。
 
 ## 从旧版升级
 
-重新打包会复用已有配对。挂载新版 ISO 后，在来宾中从光盘根目录运行 `Update.cmd`，按提示批准一次管理员权限。它会结束旧的 `SystemInformer.exe`、`vmguest.exe` 和 `simcp.exe`，覆盖程序、`Start.cmd` 和 SI 文件，同时保留：
+1. 先备份数据并退出 VMtunnel、System Informer 和 IDA。按[卸载](#卸载)的前 3 步清除原登录任务和旧账户的自启动项，避免下次登录继续执行旧副本。若旧目录可能已被篡改，优先还原可信快照并更换配对材料。
+2. 1.3 及更早的 `%LOCALAPPDATA%\VMtunnel` 保持原样。若目标 `%ProgramFiles%\VMtunnel` 已存在，请先将其移至受管理员保护的备份位置。安装器拒绝就地覆盖。
+3. 在来宾中从受信任的 1.4 光盘以管理员身份运行 `Update.cmd`。新安装使用光盘中的来宾身份和默认设置，不合并旧程序、密钥、SI 配置或 `ida.json`。请确认介质与宿主配对一致。
+4. 仅恢复核对过的分析数据，使用普通账户复制文件内容，不带入旧权限、链接或整个目录树。重新检查 IDA 配置和 SI 确认设置。安装后不会自动启动。确认新目录权限正确后，以管理员身份打开新目录中的 `Start.cmd`。验证完成前请保留备份。
 
-- `guest.json`
-- `Notes\`、`Samples\`、`IdaReviews\`
-- `ida.json`
-
-现有 `SI\SystemInformer.exe.settings.json` 不会被直接覆盖：`Update.cmd` 只更新四个 AgentTools 基础开关和 ISO 中全部 119 个 `AgentTools.Tools.<name>.Access`，原有 `Confirm` 项和其他个性化设置保持不变；目标配置不存在时才复制整份新配置。合并成功后，`Update.cmd` 会自动调用新的 `Start.cmd`：若尚无 `ida.json` 会先弹出 IDAPython 入口选择框，随后注册 `VMtunnel` 登录任务并启动 SYSTEM 栈。
-
-升级后建议确认 `vm_status` 返回 `vmguest` 为 `1.3.0`、`ida_python_configured=true`，并用 `exec_command`、`exec_command_standard` 或对应的 `vm-exec`/`vm-exec-limited` 检查 SYSTEM 与受限令牌结果。若此前修改过 `Start.cmd` 中的 `--port`，升级后需要重新改回非 COM1 端口。
-
-无法运行 `Update.cmd` 时，可以手工结束旧进程后，将 ISO 中的 `Guest\vmstart.exe`、`Guest\Start.cmd`、`Guest\vmguest.exe` 以及 `Guest\SI`（保留现有 settings 文件）复制到 `%LOCALAPPDATA%\VMtunnel`，再合并配置并运行 `Start.cmd`。宿主退出旧 Codex 会话后重新运行 `./codex-vm`，确保新桥接程序和工具目录生效。
+升级后建议确认 `vm_status` 返回 `vmguest` 为 `1.4.0`、`ida_python_configured=true`，并用 `exec_command`、`exec_command_standard` 或对应的 `vm-exec`/`vm-exec-limited` 检查 SYSTEM 与受限令牌结果。宿主退出旧 Codex 会话后重新运行 `./codex-vm`，确保新桥接程序和工具目录生效。
 
 ## 卸载
 
@@ -376,7 +383,7 @@ schtasks /Query /TN VMtunnel
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v VMtunnel
 ```
 
-4. 按需保留 `%LOCALAPPDATA%\VMtunnel\Notes` 和 `Samples`，再删除 `%LOCALAPPDATA%\VMtunnel`（该目录同时包含 `ida.json`、`vmstart.log` 和 `IdaReviews`）。最后关机，在 Workstation 中移除本次新增的串行端口或恢复原光驱设置。启动器日志位于安装目录的 `vmstart.log`。
+4. 按需备份 `%ProgramFiles%\VMtunnel` 下的 `Notes`、`Samples` 和 `IdaReviews`。确认备份可用后，以管理员身份移除 `%ProgramFiles%\VMtunnel`。另行检查旧版 `%LOCALAPPDATA%\VMtunnel` 中的敏感数据和密钥。最后关机，在 Workstation 中移除本次新增的串行端口或恢复原光驱设置。启动器日志位于安装目录的 `vmstart.log`。
 
 ## 构建与测试
 
@@ -403,6 +410,8 @@ make test-codex
 
 构建、测试覆盖、工作流细节和已知限制见 [`docs/verification.md`](verification.md)。如果只想检查连接而不启动模型，可使用 `./dist/host/vmbridge.exe` 的命令行自检或 `python3 -I scripts/check.py --live`。
 
+Windows 上可单独运行 `powershell -ExecutionPolicy Bypass -File scripts/test-install-policy.ps1`，只检查 `Install.ps1` 的 ACL 策略构造，不执行提权安装或修改文件系统。
+
 ## 常见问题排错
 
 ### `guest not ready ... i/o timeout`
@@ -411,6 +420,15 @@ make test-codex
 - 确认来宾实际分配的 COM 号；不是 `COM1` 时需更新 `Start.cmd` 或重新运行 `vmstart.exe --port COMx`。
 - 在来宾中确认 `vmguest.exe`、`SystemInformer.exe` 和 `simcp.exe` 正在运行，且 `VMtunnel` 登录任务存在。
 - 确认没有其他 Codex/CLI 会话占用同一管道。VMtunnel 一次只服务一个客户端。
+- 确认来宾运行的是通过 `Install.cmd` 安装到 `%ProgramFiles%\VMtunnel` 的组件；`vmstart.exe` 会拒绝从旧版 `%LOCALAPPDATA%\VMtunnel` 启动。
+
+### `Start.cmd` 提示只能从 Program Files 安装启动
+
+确认运行的是 `%ProgramFiles%\VMtunnel\Start.cmd`，不要运行旧版 `%LOCALAPPDATA%\VMtunnel` 中的副本。旧版目录保持原样，核对数据后备份或删除。不要放宽安装根目录或私钥权限。
+
+### `Install.cmd` 或 `Update.cmd` 拒绝安装
+
+安装器会拒绝已存在的 `%ProgramFiles%\VMtunnel`、旧的 `VMtunnel` 计划任务、`HKCU\...\Run\VMtunnel` 或仍在运行的 `vmstart`/`vmguest`/`simcp`/`SystemInformer`。先按[从旧版升级](#从旧版升级)清理并移走旧目录；不要放宽 Program Files 权限。
 
 ### `python3 -I scripts/check.py` 提示找不到 `vmrun.exe`
 
@@ -458,7 +476,7 @@ schtasks /Query /TN VMtunnel /V /FO LIST
 运行：
 
 ```bat
-%LOCALAPPDATA%\VMtunnel\vmstart.exe --configure-ida
+%ProgramFiles%\VMtunnel\vmstart.exe --configure-ida
 ```
 
 选择 `python311\python.exe`（推荐）或 `idat.exe`。若以 SYSTEM 运行后许可证不可用，请把 `ida.hexlic` 放在 IDA 安装目录或配置机器级 `IDA_LICENSE`。

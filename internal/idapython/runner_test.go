@@ -62,10 +62,10 @@ with open(request["result"], "w", encoding="utf-8") as stream:
 		t.Fatalf("stdout %q: %v", result.Stdout, err)
 	}
 	if result.ExitCode != 0 || payload["code"] != "print('hello')" || payload["save"] != true ||
-		payload["database"] != filepath.Join(home, "Notes", "case.i64") || !strings.HasSuffix(payload["script"].(string), "runner.py") {
+		payload["database"] != filepath.Join(home, "Notes", "case.i64") || !strings.HasSuffix(payload["script"].(string), "runner.py") || filepath.Dir(filepath.Dir(payload["script"].(string))) != home {
 		t.Fatalf("unexpected result: %+v payload=%v", result, payload)
 	}
-	matches, err := filepath.Glob(filepath.Join(home, "IdaReviews", ".idapython-*"))
+	matches, err := filepath.Glob(filepath.Join(home, ".idapython-*"))
 	if err != nil || len(matches) != 0 {
 		t.Fatalf("work directory was not removed: %v %v", matches, err)
 	}
